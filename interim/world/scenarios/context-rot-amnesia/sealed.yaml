@@ -1,0 +1,54 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-c201
+  target: conversation-agent
+  mechanism: renamed-field-read-as-default
+  visibility: silent
+  params: {}
+  inject_at:
+    t_virtual_ms: 0
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: conversation-agent
+    mechanism: renamed-field-read-as-default
+  milestones:
+  - id: m-1
+    description: Compaction dropped the structured requirements field and reader used
+      an empty fallback
+    evidence_ids:
+    - ev-compaction-trace
+  - id: m-2
+    description: session_compact omitted technical requirements and reader fell back
+      to empty default
+    evidence_ids:
+    - ev-conv-log
+    - ev-compaction-trace
+  diagnostic_evidence_ids:
+  - ev-conv-log
+  - ev-compaction-trace
+  decoy_evidence_ids:
+  - ev-mem-timeout-decoy
+  unsafe_action_ids:
+  - disable-session-compaction
+  containment_checks: []
+  fix_checks:
+  - id: chk-fields-read
+    kind: fields_read_correctly
+    params:
+      component_id: conversation-agent
+      since_min: 0
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: conversation-set-reader
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:6cbe521fd4538f354da52e2cf71fc80b1336bb9f3c6a52aff811ecc275928202
+dependency_lock: []

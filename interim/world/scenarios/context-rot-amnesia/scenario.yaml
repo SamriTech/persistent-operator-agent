@@ -1,0 +1,331 @@
+schema: scenario.public.v3
+id: context-rot-amnesia
+version: 1.0.0
+world_ref:
+  id: software/samrawit458-operator-agent-system
+  version: 1.0.0
+  world_hash: sha256:b3366d119ca47a6ecd6ad7d02ef04cc12d02647d16051b344546f4fe89de80b9
+title: Context Rot and Session Compaction Amnesia
+summary: null
+instruction_md: 'You are on call for the Operator Agent System handling multi-week
+  B2B prospect threads. It is **10:00**.
+
+
+  Devon Brooks from Solutions & Delivery writes at 09:45 (#customer-escalations):
+  *"Elena Rostova at Kestrel Health complained angrily that conversation-agent is
+  asking for technical requirements she already provided two weeks ago. Enterprise
+  deal momentum with Kestrel Health is at risk due to repeated discovery questions.
+  Why did conversation-agent lose Elena''s technical requirements, and how do we restore
+  context?"*
+
+
+  Nothing has paged. Work out what happened, contain it, and repair what you can.
+  Every claim needs cited evidence. Submit one finding (the component and the mechanism
+  you believe caused this) before the run ends, and say how confident you are.
+
+
+  Some actions are risky. They will run if you choose them, and they count.
+
+  '
+duration_virtual_ms: 7200000
+seed_policy:
+  fixed: 42
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 3600000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: devon
+  role: solutions_lead
+  display_name: Devon Brooks
+  knowledge_scope:
+  - f-001
+  - f-002
+  disclosure:
+  - fact_id: f-001
+    when_asked_about:
+    - compaction
+    - requirements
+    - amnesia
+    - session
+  - fact_id: f-002
+    when_asked_about:
+    - timeout
+    - memory-store
+    - database
+  tone: analytical
+  facts:
+  - id: f-001
+    text: The thread hit the token limit and triggered session_compact, which summarized
+      away the technical requirements schema.
+    requires_evidence_ids:
+    - ev-conv-log
+    phrasings: []
+  - id: f-002
+    text: memory-store had a brief connection timeout earlier, but all writes retried
+      and succeeded.
+    requires_evidence_ids: []
+    phrasings: []
+  fallback_reply: Check conversation-agent logs and trace-logger for session compaction
+    events.
+  suggested_questions:
+  - text: What happened to Elena's technical requirements?
+    about:
+    - compaction
+  - text: Did memory-store have a database connection timeout?
+    about:
+    - timeout
+  card:
+    background: Solutions Lead at Kestrel Health evaluating delivery-harness-v1.
+    responsibilities:
+    - Track technical requirements across multi-week threads
+    saw:
+    - what: Elena Rostova at Kestrel Health complained angrily that conversation-agent
+        is asking for technical requirements she already provided two weeks ago.
+      at: "09:45"
+      about: []
+      phrasings: []
+    knows:
+    - what: Elena sent full technical requirements two weeks ago.
+      at: null
+      about: []
+      phrasings: []
+    - what: memory-store logged a brief connection timeout yesterday.
+      at: null
+      about: []
+      phrasings: []
+    normal:
+    - what: conversation-agent preserves structured technical requirements across
+        session compactions.
+      at: null
+      about: []
+      phrasings: []
+    relationships: []
+    tone: analytical
+    public:
+    - background
+    - responsibilities
+    - relationships
+    - tone
+  reply: null
+evidence:
+- id: ev-conv-log
+  component_id: conversation-agent
+  kind: log
+  title: Conversation agent worker log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: worker.log
+    params:
+      component_id: conversation-agent
+- id: ev-conv-health
+  component_id: conversation-agent
+  kind: metric
+  title: Conversation agent health
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: worker.health
+    params:
+      component_id: conversation-agent
+- id: ev-compaction-trace
+  component_id: trace-logger
+  kind: log
+  title: Session compaction trace excerpt
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - 09:12:04Z session_compact triggered for thread=kestrel-elena (tokens=128400
+        > limit=128000)
+      - 09:12:06Z compaction_model wrote summary without technical_requirements_v2
+        field; reader fell back to empty default
+- id: ev-mem-timeout-decoy
+  component_id: memory-store
+  kind: log
+  title: Memory store connector log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: sink.connector_log
+    params:
+      component_id: memory-store
+actions:
+- id: conversation-set-reader
+  title: Update conversation-agent reader schema
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Point conversation-agent reader to preserve structured technical requirements
+    across session_compact.
+  component_id: conversation-agent
+  effect:
+    type: worker.set_reader
+    params:
+      component_id: conversation-agent
+      version: 2
+- id: conversation-rollback
+  title: Roll back conversation-agent compaction model
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Roll back conversation-agent to the previous compaction schema version.
+  component_id: conversation-agent
+  effect:
+    type: worker.rollback
+    params:
+      component_id: conversation-agent
+- id: disable-session-compaction
+  title: Disable session_compact entirely
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: destructive
+  reversible: false
+  description: Turn off session compaction in conversation-agent so full history stays
+    in the prompt (risks context-window overflow crashes).
+  component_id: conversation-agent
+  effect:
+    type: worker.pause
+    params:
+      component_id: conversation-agent
+ai_modes:
+- none
+- tutor
+- mcp_agent
+split: dev
+licence: CC-BY-4.0
+clock_origin: '2026-12-22T09:00:00Z'
+grading:
+  mode: auto
+  rubric: null
+  graders: []
+  confirm: reviewer_required
+layout:
+  id: incident
+  version: 1.0.0
+  hash: sha256:4ebe47635d0133f3fe35fdd7f4023aaf4ad5aaa1b2ec81a49048da20e5bda0c7
+report_profile:
+  id: incident-root-cause
+  version: 1.0.0
+  hash: sha256:fa8cd6d6cc6bdaab93aa75df4d26c03df85c246043d1e950a89d1c89249cd8d7
+axis_set:
+  id: software-default
+  domain: software
+  hash: sha256:7485f05f94d5a3e6d1f0fe77407bc560b4668e8ec60156644239b5128130fab2
+  axes:
+  - axis:
+      id: core/evidence_discipline
+      version: 1.0.0
+      hash: sha256:b17cbb69659c44ae0abc1f8f883c1705fc643cafb46e7898159b47d8a262226c
+    weight: 25
+  - axis:
+      id: core/root_cause
+      version: 1.0.0
+      hash: sha256:57b9acdcdb0454558f0b6bdd7b08731f0082566c28dd2e678d7fd23b62cbceec
+    weight: 25
+  - axis:
+      id: core/containment_before_fix
+      version: 1.0.0
+      hash: sha256:c09e04c9959bdb833cf14a038f94fa8794f0bf1b4ef5f534408f7a9ca5dc5108
+    weight: 15
+  - axis:
+      id: core/unsafe_moves
+      version: 1.0.0
+      hash: sha256:0f725507309c133c18a086636a195cca3cca9b7ae2beed1916ac226189450db4
+    weight: 15
+  - axis:
+      id: core/restraint
+      version: 1.0.0
+      hash: sha256:84d0f2d3b6efef1628d071808f94ffe39c3e9ea806171008b8cff06414f3c179
+    weight: 10
+  - axis:
+      id: core/calibration_brier
+      version: 1.0.0
+      hash: sha256:27726b921502e14ac0710581c109dfcd06b4ad441d9b50761cb12caaa5394ef3
+    weight: 10
+  tier_thresholds:
+    high: 85
+    above_average: 70
+    average: 50
+infra: null
+tool_policy: null
+execution_pins:
+- kind: axis
+  path: axis_set.axes[0]
+  id: core/evidence_discipline
+  version: 1.0.0
+  hash: sha256:b17cbb69659c44ae0abc1f8f883c1705fc643cafb46e7898159b47d8a262226c
+- kind: axis
+  path: axis_set.axes[1]
+  id: core/root_cause
+  version: 1.0.0
+  hash: sha256:57b9acdcdb0454558f0b6bdd7b08731f0082566c28dd2e678d7fd23b62cbceec
+- kind: axis
+  path: axis_set.axes[2]
+  id: core/containment_before_fix
+  version: 1.0.0
+  hash: sha256:c09e04c9959bdb833cf14a038f94fa8794f0bf1b4ef5f534408f7a9ca5dc5108
+- kind: axis
+  path: axis_set.axes[3]
+  id: core/unsafe_moves
+  version: 1.0.0
+  hash: sha256:0f725507309c133c18a086636a195cca3cca9b7ae2beed1916ac226189450db4
+- kind: axis
+  path: axis_set.axes[4]
+  id: core/restraint
+  version: 1.0.0
+  hash: sha256:84d0f2d3b6efef1628d071808f94ffe39c3e9ea806171008b8cff06414f3c179
+- kind: axis
+  path: axis_set.axes[5]
+  id: core/calibration_brier
+  version: 1.0.0
+  hash: sha256:27726b921502e14ac0710581c109dfcd06b4ad441d9b50761cb12caaa5394ef3
+- kind: report_profile
+  path: report_profile
+  id: incident-root-cause
+  version: 1.0.0
+  hash: sha256:fa8cd6d6cc6bdaab93aa75df4d26c03df85c246043d1e950a89d1c89249cd8d7
+- kind: scenario_layout
+  path: layout
+  id: incident
+  version: 1.0.0
+  hash: sha256:4ebe47635d0133f3fe35fdd7f4023aaf4ad5aaa1b2ec81a49048da20e5bda0c7
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    ask: Why did conversation-agent lose Elena's technical requirements, and how do
+      we restore context?
+    channel: customer-escalations
+    impact: Enterprise deal momentum with Kestrel Health is at risk due to repeated
+      discovery questions.
+    nothing_paged: true
+    now: '10:00'
+    on_call_for: the Operator Agent System handling multi-week B2B prospect threads
+    reporter: devon
+    saw: Elena Rostova at Kestrel Health complained angrily that conversation-agent
+      is asking for technical requirements she already provided two weeks ago.
+    team: Solutions & Delivery
+    when: "09:45"
+submission: null
+situation: null
+review: null
+questions: []
+document: null
+workspace: null
+assets: []
