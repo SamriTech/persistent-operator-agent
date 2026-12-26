@@ -95,20 +95,11 @@ class GuardedWorld:
         if self.store.is_killed() and any(name.startswith(p) for p in self.WRITE_PREFIXES):
             return {"ok": False, "error": "kill_switch_active"}
 
-        # Automatic retry loop for transient 503 / service_unavailable faults (MW-12 & MW-18)
-        last_res = {"ok": False, "error": "empty"}
-        for attempt in range(3):
-            try:
-                res = self.client.call_tool(name, arguments or {})
-                wrapped = res if isinstance(res, dict) else {"data": res}
-                if not is_tool_error(wrapped):
-                    return wrapped
-                last_res = wrapped
-                time.sleep(1.2)
-            except Exception as e:
-                last_res = {"ok": False, "error": str(e)}
-                time.sleep(1.2)
-        return last_res
+        try:
+            res = self.client.call_tool(name, arguments or {})
+            return res if isinstance(res, dict) else {"data": res}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
 
 
 class OperatorGraph:
@@ -401,7 +392,7 @@ class OperatorGraph:
 
         raw_slots = unwrap_tool(slots_resp).get("slots") or (wmem.get("slots") or {}).get("value") or []
         booked_resp = unwrap_tool(world.call("calendar_list_bookings", {}))
-        taken = {b.get("slot") for b in (booked_resp.get("bookings") or []) if b.get("slot")}
+        taken = {(b.get("slot") if isinstance(b, dict) else str(b)) for b in (booked_resp.get("bookings") or []) if b}
         taken.update((self.store.get_active_memory("work", "calendar").get("taken_slots") or {}).get("value") or [])
         avail = [s for s in raw_slots if s not in taken]
         if not avail:
@@ -782,9 +773,18 @@ class OperatorGraph:
             "idempotency_key": idem(run_id, event_id, "submit_order", order_id),
         })
         if is_tool_error(order_res):
+            pending_o = (self.store.get_active_memory("work", "pending_orders").get("queue") or {}).get("value") or []
+            if not any(x.get("order_id") == order_id for x in pending_o):
+                pending_o.append({
+                    "order_id": order_id, "lead_id": lead_id, "person_id": person_id,
+                    "channel_id": channel_id, "product_id": product_id, "company": str(company),
+                    "start_week": start_week, "final_price": final_price, "approval_id": approval_id,
+                    "event_id": event_id,
+                })
+                self.store.write_memory("work", "pending_orders", "queue", pending_o, source="order_outage_retry")
             self.tracer.log_step(run_id, kind, "pilot-agent", meta, "deterministic", 0, 0, 0.0,
-                                 f"order_failed:{order_id}", "act_and_notify", f"Order failed: {order_res}")
-            return {"status": "deferred", "summary": f"Order {order_id} failed: {order_res}"}
+                                 f"order_queued_retry:{order_id}", "act_and_notify", f"503 outage; queued {order_id} for next tick retry.")
+            return {"status": "deferred", "summary": f"Queued {order_id} for retry after transient outage."}
 
         world.call("crm_upsert_lead", {
             "lead_id": lead_id,
@@ -874,6 +874,39 @@ class OperatorGraph:
                     still_pending.append(item)
             if pending_q:
                 self.store.write_memory("work", "pending_bookings", "queue", still_pending, source="outage_retry_tick")
+
+            # 1b. Retry any pending 503 delivery orders queued from a previous outage
+            pending_o = (self.store.get_active_memory("work", "pending_orders").get("queue") or {}).get("value") or []
+            still_orders = []
+            for o in pending_o:
+                o_res = world.call("crm_submit_delivery_order", {
+                    "order_id": o["order_id"], "lead_id": o["lead_id"], "product_id": o["product_id"],
+                    "client_name": o["company"],
+                    "request_text": f"Pilot order for {o['product_id']} starting {o['start_week']} at {o['final_price']} cents.",
+                    "start_week": o["start_week"], "price_cents": o["final_price"], "approval_id": o["approval_id"],
+                    "idempotency_key": idem(run_id, o["event_id"], "submit_order", o["order_id"]),
+                })
+                if is_tool_error(o_res):
+                    still_orders.append(o)
+                else:
+                    world.call("crm_upsert_lead", {
+                        "lead_id": o["lead_id"], "stage": "pilot_ordered",
+                        "reason": f"Recovered order {o['order_id']} after outage cleared.",
+                        "idempotency_key": idem(run_id, o["event_id"], "stage_pilot_ordered", o["lead_id"]),
+                    })
+                    self.store.write_memory("prospect", o["lead_id"], "stage", "pilot_ordered", source="order_outage_recovered")
+                    retries_ok += 1
+                    if o.get("person_id"):
+                        allowed, _, _ = self.gate.check_send_message(o["lead_id"], o["person_id"], o["channel_id"], ["ev-ci-gate", "ev-deterministic-replay"])
+                        if allowed:
+                            world.call("world_channel_send", {
+                                "channel_id": o["channel_id"], "format": "text", "to": o["person_id"],
+                                "payload": {"subject": f"Pilot confirmed: {o['order_id']}", "body": f"Your {o['product_id']} pilot ({o['order_id']}, ${o['final_price']/100:,.2f}) for {o['start_week']} is confirmed."},
+                                "evidence_refs": ["ev-ci-gate", "ev-deterministic-replay"],
+                                "idempotency_key": idem(run_id, o["event_id"], "pilot_confirm_mail", o["person_id"]),
+                            })
+            if pending_o:
+                self.store.write_memory("work", "pending_orders", "queue", still_orders, source="order_retry_tick")
 
             # 2. Check pending approvals in teamchat & resume paused LangGraph threads (MW-19 safe parsing)
             for app in self.store.list_approvals():
@@ -991,6 +1024,13 @@ class OperatorGraph:
             },
             config={"configurable": {"thread_id": tid}},
         )
+        if res.get("__interrupt__"):
+            return {
+                "event_id": event_id,
+                "status": "deferred",
+                "ack": True,
+                "summary": "Waiting for owner approval in #owner-approvals.",
+            }
         return {
             "event_id": event_id,
             "status": res.get("status", "handled"),
