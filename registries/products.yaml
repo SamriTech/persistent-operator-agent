@@ -1,0 +1,76 @@
+products:
+  - id: product-a
+    version: "1.0.0"
+    status: live
+    owner_id: owner-samrawit
+    name: Verified Change Delivery Harness (Week 2)
+    summary: Turns a software spec into a verified, tested, released change with deterministic replay and CI release gating.
+    target_audience: Small-to-mid software engineering teams (10-100 engineers) with feature or bug backlogs.
+    pilot_price_cents: 400000
+    full_price_cents: 1800000
+    billing_unit: Paid pilot ($4,000) / Quarterly plan ($18,000)
+    delivery_channel: "Factory contract v1: submit_order, order_status (Week 2 verified-delivery-harness)"
+    evidence:
+      - id: ev-ci-gate
+        title: Automated Release Gate (3/3 checks passed)
+        file_path: "../week2/trp2-week2-delivery-harness/RESULTS.md"
+        summary: Automated pre-merge lint, typecheck, and regression test gating on every PR; rejected planted bug mutation.
+      - id: ev-deterministic-replay
+        title: Deterministic Stage & Delivery Ledgers
+        file_path: "../week2/trp2-week2-delivery-harness/ledger/stage_runs.jsonl"
+        summary: Hash-chained audit log and deterministic replay of every delivery run (304/304 exactly-once in Larkspur Pantry).
+      - id: ev-audit-log
+        title: Immutable Per-Change Provenance Log
+        file_path: "../week2/trp2-week2-delivery-harness/RELEASES.md"
+        summary: Immutable per-change release log with run IDs, timestamps, and verification trails.
+      - id: ev-soc2-type1
+        title: Security & Data Isolation Scope
+        file_path: "../week2/trp2-week2-delivery-harness/CLAIMS.md"
+        summary: Cloud multi-tenant SaaS with TLS 1.3 in transit and AES-256 at rest (SOC 2 Type I scope).
+      - id: ev-sla-995
+        title: Blue-Green Rollback & 99.5% Availability Target
+        file_path: "../week2/trp2-week2-delivery-harness/harness/deployer.py"
+        summary: 99.5% service availability target with automated rollback on failed health checks.
+      - id: ev-case-study-saas
+        title: Shift Delivery Benchmark
+        file_path: "../week2/trp2-week2-delivery-harness/deliveries/halden-trail_deliveries.jsonl"
+        summary: Reference benchmark from SaaS/shift delivery showing 100% safety and 42% cycle-time reduction.
+    unsupported_capabilities:
+      - air-gapped on-prem deployment
+      - on-prem air-gapped
+      - fedramp
+      - hipaa baa
+      - dedicated hsm
+      - customer-managed hsm
+      - soc 2 type ii
+      - "99.99% sla"
+    known_limits:
+      - In-process MVP runner (commit_sha logged as N/A in RELEASES.md) rather than isolated per-product container repos.
+      - Does not support air-gapped on-prem, FedRAMP High, HIPAA BAA, dedicated HSM, SOC 2 Type II, or 99.99% SLA.
+
+  - id: product-b
+    version: "1.0.0"
+    status: live
+    owner_id: owner-samrawit
+    name: Weekly Change Intelligence Report
+    summary: Executive weekly digest of shipped changes, test coverage, delivery latency, and regression risk trends.
+    target_audience: Engineering VPs and CTOs who want weekly release visibility without manual reporting.
+    pilot_price_cents: 40000
+    full_price_cents: 60000
+    billing_unit: "$600/month ($400/month as pilot add-on)"
+    delivery_channel: "Scheduled summary report generator (weekly_digest_v1)"
+    evidence:
+      - id: ev-audit-log
+        title: Release & Stage Metrics Aggregation
+        file_path: "../week2/trp2-week2-delivery-harness/RELEASES.md"
+        summary: Aggregates verified release logs and delivery metrics from stage_runs.jsonl.
+      - id: ev-deterministic-replay
+        title: Reproducible Weekly Digest Snapshots
+        file_path: "../week2/trp2-week2-delivery-harness/RESULTS.md"
+        summary: Deterministic weekly digest backed by recorded run ledgers.
+    unsupported_capabilities:
+      - real-time SIEM streaming
+      - air-gapped on-prem deployment
+      - hipaa baa
+    known_limits:
+      - Delivered weekly (not real-time alerting).
