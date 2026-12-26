@@ -1,4 +1,4 @@
-# Operator Agent System (`trp2-week3-operator-agent`)
+# Operator Agent System 
 
 Persistent multi-agent sales and pilot-delivery operator built with **LangGraph (`StateGraph` + `SqliteSaver`)**, SQLite 3-scope memory, schema-validated YAML registries, deterministic policy gating, and Sim Hours `operator@1.0.0` Relay transport.
 
