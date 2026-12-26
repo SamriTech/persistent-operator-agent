@@ -1,8 +1,27 @@
+# Environment & secrets
 .env
 .env.*
 *.env
+
+# Python & Node artifacts
 __pycache__/
 *.pyc
 node_modules/
+
+# Sim Hours packaging & skills
 .skills/
 *.zip
+operator-package.zip
+scenario-author-skill/
+
+# Runtime SQLite databases (live run state)
+memory/*.db*
+
+# Local agent/workspace config & scratch scripts
+.agents/
+GEMINI.md
+fix_versions.py
+
+# Raw relay & probe logs
+traces/relay_events.jsonl
+traces/contract_probe.jsonl
