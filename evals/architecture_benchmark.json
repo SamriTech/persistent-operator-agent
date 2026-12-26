@@ -1,0 +1,58 @@
+{
+  "monolithic_single_agent": {
+    "chars_per_step": 28350,
+    "tokens_est_per_step": 7087,
+    "cross_prospect_leak_risk": "HIGH (all 32 prospects visible in one prompt)"
+  },
+  "isolated_multi_agent_recipes": {
+    "conversation_agent": {
+      "sources": [
+        "owner_policy.active_prices",
+        "memory.prospect.t01",
+        "trigger_input",
+        "registries/products.yaml",
+        "registries/owner.yaml+business.discovered_rules"
+      ],
+      "excluded": [
+        "other_prospects_threads",
+        "raw_system_logs"
+      ],
+      "chars": 3199,
+      "budget_chars": 3200,
+      "tokens_est": 799
+    },
+    "outreach_agent": {
+      "sources": [
+        "owner_policy.active_prices",
+        "memory.prospect.t08",
+        "registries/products.yaml",
+        "registries/owner.yaml+business.discovered_rules"
+      ],
+      "excluded": [
+        "other_prospects_threads"
+      ],
+      "chars": 2799,
+      "budget_chars": 2800,
+      "tokens_est": 699
+    },
+    "pilot_agent": {
+      "sources": [
+        "owner_policy.active_prices",
+        "memory.prospect.t01",
+        "trigger_input",
+        "store.approvals"
+      ],
+      "excluded": [
+        "other_prospects_threads"
+      ],
+      "chars": 1385,
+      "budget_chars": 2800,
+      "tokens_est": 346
+    },
+    "token_reduction_pct": 88.7,
+    "cross_prospect_leak_risk": "NONE (single-lead context isolation)"
+  },
+  "where_one_store_beats_separate_agents": {
+    "reason": "Keeping conversation-agent and outreach-agent on one shared SQLite OperatorStateStore eliminates coordination-optout-spam without needing an extra sync agent."
+  }
+}
